@@ -1,6 +1,47 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabase, supabaseAdmin } from '@/lib/supabase';
 import { NewProject } from '@/types/database';
+import { fallbackProjects } from '@/lib/projects';
+import { FALLBACK_HEADERS } from '@/lib/site-data';
+
+const PUBLIC_CACHE_HEADERS = {
+  'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
+};
+
+const fallbackResponse = (request: NextRequest, reason: unknown) => {
+  console.error('Projects fallback:', reason);
+
+  const { searchParams } = new URL(request.url);
+  const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10) || 1);
+  const limit = Math.max(1, parseInt(searchParams.get('limit') || '12', 10) || 12);
+  const category = searchParams.get('category');
+  const search = searchParams.get('search')?.toLowerCase();
+
+  const matches = fallbackProjects.filter(
+    (project) =>
+      (searchParams.get('featured') !== 'true' || project.featured) &&
+      (!category || category === 'all' || project.category?.id === category) &&
+      (!search ||
+        `${project.title} ${project.short_description ?? ''}`.toLowerCase().includes(search))
+  );
+  const totalPages = Math.ceil(matches.length / limit);
+
+  return NextResponse.json(
+    {
+      success: true,
+      data: matches.slice((page - 1) * limit, page * limit),
+      pagination: {
+        page,
+        limit,
+        total: matches.length,
+        totalPages,
+        hasNext: page < totalPages,
+        hasPrev: page > 1,
+      },
+    },
+    { headers: FALLBACK_HEADERS }
+  );
+};
 
 // Get projects with optional filtering
 export async function GET(request: NextRequest) {
@@ -48,37 +89,29 @@ export async function GET(request: NextRequest) {
     const { data: projects, count, error } = await query;
 
     if (error) {
-      console.error('Database error:', error);
-      return NextResponse.json(
-        { success: false, error: 'Failed to fetch projects' },
-        { status: 500 }
-      );
+      return fallbackResponse(request, error);
     }
 
     const totalPages = Math.ceil((count || 0) / limit);
 
-    return NextResponse.json({
-      success: true,
-      data: projects,
-      pagination: {
-        page,
-        limit,
-        total: count || 0,
-        totalPages,
-        hasNext: page < totalPages,
-        hasPrev: page > 1,
+    return NextResponse.json(
+      {
+        success: true,
+        data: projects,
+        pagination: {
+          page,
+          limit,
+          total: count || 0,
+          totalPages,
+          hasNext: page < totalPages,
+          hasPrev: page > 1,
+        },
       },
-    });
+      { headers: PUBLIC_CACHE_HEADERS }
+    );
 
   } catch (error) {
-    console.error('Get projects error:', error);
-    return NextResponse.json(
-      { 
-        success: false, 
-        error: error instanceof Error ? error.message : 'Failed to fetch projects' 
-      },
-      { status: 500 }
-    );
+    return fallbackResponse(request, error);
   }
 }
 

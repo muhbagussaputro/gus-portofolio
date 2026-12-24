@@ -1,5 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { ProjectWithDetails, ApiResponse, PaginatedResponse } from '@/types/database';
+
+const CACHEABLE_FETCH_OPTIONS: RequestInit = {
+  cache: 'force-cache',
+};
 
 interface UseProjectsOptions {
   category?: string;
@@ -30,7 +34,7 @@ export function useProjects(options: UseProjectsOptions = {}): UseProjectsReturn
   const [error, setError] = useState<string | null>(null);
   const [pagination, setPagination] = useState<any>(null);
 
-  const fetchProjects = async () => {
+  const fetchProjects = useCallback(async (forceRefresh = false) => {
     try {
       setLoading(true);
       setError(null);
@@ -43,7 +47,10 @@ export function useProjects(options: UseProjectsOptions = {}): UseProjectsReturn
       if (options.page) params.append('page', options.page.toString());
       if (options.search) params.append('search', options.search);
 
-      const response = await fetch(`/api/projects?${params}`);
+      const response = await fetch(
+        `/api/projects?${params}`,
+        forceRefresh ? { cache: 'no-store' } : CACHEABLE_FETCH_OPTIONS
+      );
       const data: PaginatedResponse<ProjectWithDetails> = await response.json();
 
       if (data.data) {
@@ -57,18 +64,20 @@ export function useProjects(options: UseProjectsOptions = {}): UseProjectsReturn
     } finally {
       setLoading(false);
     }
-  };
+  }, [options.category, options.featured, options.limit, options.page, options.search]);
 
   useEffect(() => {
-    fetchProjects();
-  }, [options.category, options.featured, options.limit, options.page, options.search]);
+    void fetchProjects();
+  }, [fetchProjects]);
 
   return {
     projects,
     loading,
     error,
     pagination,
-    refetch: fetchProjects,
+    refetch: () => {
+      void fetchProjects(true);
+    },
   };
 }
 
@@ -85,7 +94,7 @@ export function useProject(slug: string) {
         setLoading(true);
         setError(null);
 
-        const response = await fetch(`/api/projects/${slug}`);
+        const response = await fetch(`/api/projects/${slug}`, CACHEABLE_FETCH_OPTIONS);
         const data: ApiResponse<ProjectWithDetails> = await response.json();
 
         if (data.data) {

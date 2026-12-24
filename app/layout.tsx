@@ -1,58 +1,33 @@
 import type { Metadata, Viewport } from 'next';
-import { Inter, Poppins } from 'next/font/google';
 import './globals.css';
-import { Suspense } from 'react';
-import dynamic from 'next/dynamic';
-import FooterWrapper from '@/components/FooterWrapper';
-import { NavbarVisibilityProvider } from '@/components/NavbarVisibilityContext';
+import Script from 'next/script';
+import Footer from '@/components/Footer';
+import Navbar from '@/components/Navbar';
 
-// Mengoptimalkan loading font
-const inter = Inter({ 
-  subsets: ['latin'],
-  display: 'swap', // Font display swap untuk UX lebih baik
-  variable: '--font-inter',
-});
-
-const poppins = Poppins({
-  weight: ['300', '400', '500', '600', '700'],
-  style: ['normal'],
-  subsets: ['latin'],
-  display: 'swap',
-  variable: '--font-poppins',
-});
-
-// Client components yang hanya di-load saat dibutuhkan
-const Navbar = dynamic(() => import('@/components/Navbar'), {
-  loading: () => <div className="h-16 backdrop-blur-md bg-dark-bg/50 fixed top-0 left-0 right-0 z-50"></div>,
-});
-
-// Client component untuk layout
-const ClientLayout = dynamic(() => import('@/components/ClientLayout'), {
-  loading: () => null,
-});
+const GA_ID = process.env.NEXT_PUBLIC_GA_ID || 'G-KT1YECNHQY';
 
 export const metadata: Metadata = {
-  metadataBase: new URL('https://www.bagusportfolio.com/'),
+  metadataBase: new URL('https://muhbagussaputro.my.id/'),
   title: {
-    template: '%s | Bagus - Full Stack Developer',
-    default: 'Bagus - Full Stack Developer',
+    template: '%s | Muh Bagus Saputro - Full Stack Developer',
+    default: 'Muh Bagus Saputro - Full Stack Developer',
   },
-  description: 'Portfolio dari Bagus, seorang Full Stack Developer yang berpengalaman dalam React, Next.js, Laravel, Kotlin dan pengembangan aplikasi modern.',
+  description: 'Portfolio Muh Bagus Saputro, seorang Full Stack Developer yang berpengalaman dalam React, Next.js, Laravel, Kotlin dan pengembangan aplikasi modern.',
   keywords: ['developer', 'full stack', 'react', 'next.js', 'laravel', 'portfolio', 'web developer', 'mobile developer'],
-  authors: [{ name: 'Bagus' }],
+  authors: [{ name: 'Muh Bagus Saputro' }],
   openGraph: {
     type: 'website',
     locale: 'id_ID',
-    url: 'https://www.bagusportfolio.com/',
-    title: 'Bagus - Full Stack Developer',
-    description: 'Portfolio dari Bagus, seorang Full Stack Developer',
-    siteName: 'Bagus Portfolio',
+    url: 'https://muhbagussaputro.my.id/',
+    title: 'Muh Bagus Saputro - Full Stack Developer',
+    description: 'Portfolio Muh Bagus Saputro, seorang Full Stack Developer',
+    siteName: 'Muh Bagus Saputro',
     images: ['/images/og-image.jpg'],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Bagus - Full Stack Developer',
-    description: 'Portfolio dari Bagus, seorang Full Stack Developer',
+    title: 'Muh Bagus Saputro - Full Stack Developer',
+    description: 'Portfolio Muh Bagus Saputro, seorang Full Stack Developer',
     images: ['/images/og-image.jpg'],
   },
 };
@@ -70,21 +45,23 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="id" className={`${inter.variable} ${poppins.variable}`}>
+    <html lang="id">
       <body className="bg-dark-bg min-h-screen antialiased">
-        <NavbarVisibilityProvider>
-          <Navbar />
-          <Suspense fallback={
-            <div className="min-h-screen bg-[#030014] flex items-center justify-center">
-              <div className="w-12 h-12 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin"></div>
-            </div>
-          }>
-            <ClientLayout>
-              {children}
-            </ClientLayout>
-          </Suspense>
-          <FooterWrapper />
-        </NavbarVisibilityProvider>
+        <Script
+          src={`https://www.googletagmanager.com/gtag/js?id=${GA_ID}`}
+          strategy="lazyOnload"
+        />
+        <Script id="google-analytics" strategy="lazyOnload">
+          {`
+            window.dataLayer = window.dataLayer || [];
+            function gtag(){dataLayer.push(arguments);}
+            gtag('js', new Date());
+            gtag('config', '${GA_ID}');
+          `}
+        </Script>
+        <Navbar />
+        <main className="min-h-screen">{children}</main>
+        <Footer />
       </body>
     </html>
   );

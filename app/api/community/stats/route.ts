@@ -1,5 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
+import { FALLBACK_HEADERS } from '@/lib/site-data';
+
+const PUBLIC_CACHE_HEADERS = {
+  'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=600',
+};
 
 export async function GET(request: NextRequest) {
   try {
@@ -20,16 +25,28 @@ export async function GET(request: NextRequest) {
     
     if (error) {
       console.error('Error fetching community stats:', error);
+
+      // Halaman publik cukup menyembunyikan bagian ini; admin tetap melihat error.
+      if (!includeInactive) {
+        return NextResponse.json({ success: true, data: [] }, { headers: FALLBACK_HEADERS });
+      }
       return NextResponse.json(
         { success: false, error: 'Failed to fetch community stats' },
         { status: 500 }
       );
     }
     
-    return NextResponse.json({
-      success: true,
-      data: data || []
-    });
+    return NextResponse.json(
+      {
+        success: true,
+        data: data || [],
+      },
+      {
+        headers: includeInactive
+          ? { 'Cache-Control': 'no-store' }
+          : PUBLIC_CACHE_HEADERS,
+      }
+    );
   } catch (error) {
     console.error('Error in GET /api/community/stats:', error);
     return NextResponse.json(

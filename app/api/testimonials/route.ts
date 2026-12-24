@@ -1,5 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
+import { FALLBACK_HEADERS } from '@/lib/site-data';
+
+const PUBLIC_CACHE_HEADERS = {
+  'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=600',
+};
 
 // Get testimonials
 export async function GET(request: NextRequest) {
@@ -24,23 +29,35 @@ export async function GET(request: NextRequest) {
     }
     
     if (limit) {
-      query = query.limit(parseInt(limit));
+      query = query.limit(parseInt(limit, 10));
     }
     
     const { data, error } = await query;
     
     if (error) {
       console.error('Database error:', error);
+
+      // Halaman publik cukup menyembunyikan bagian ini; admin tetap melihat error.
+      if (!includeUnpublished) {
+        return NextResponse.json({ success: true, data: [] }, { headers: FALLBACK_HEADERS });
+      }
       return NextResponse.json(
         { success: false, error: 'Failed to fetch testimonials' },
         { status: 500 }
       );
     }
     
-    return NextResponse.json({
-      success: true,
-      data: data || [],
-    });
+    return NextResponse.json(
+      {
+        success: true,
+        data: data || [],
+      },
+      {
+        headers: includeUnpublished
+          ? { 'Cache-Control': 'no-store' }
+          : PUBLIC_CACHE_HEADERS,
+      }
+    );
   } catch (error) {
     console.error('Get testimonials error:', error);
     return NextResponse.json(

@@ -33,7 +33,6 @@ const HomepageAssetsAdmin: React.FC<HomepageAssetsAdminProps> = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [showImageModal, setShowImageModal] = useState<string | null>(null);
-  const [pasteTarget, setPasteTarget] = useState<string | null>(null);
   const { showToast } = useToast();
 
   // Form data
@@ -766,7 +765,7 @@ const HomepageAssetsAdmin: React.FC<HomepageAssetsAdminProps> = () => {
                       <label className="block text-sm font-medium mb-2">Interval Rotasi (detik)</label>
                       <input
                         type="number"
-                        value={formData.metadata?.rotationInterval || 10}
+                        value={formData.metadata?.rotationInterval ?? 10}
                         onChange={(e) => setFormData(prev => ({
                           ...prev,
                           metadata: {
@@ -802,12 +801,50 @@ const HomepageAssetsAdmin: React.FC<HomepageAssetsAdminProps> = () => {
                       <p className="text-xs text-gray-400 mt-1">Video prioritas tinggi akan ditampilkan lebih sering</p>
                     </div>
                   </div>
+
+                  <div className="grid grid-cols-1 gap-4">
+                    <div>
+                      <label className="block text-sm font-medium mb-2">URL WebM (Opsional)</label>
+                      <input
+                        type="url"
+                        value={formData.metadata?.webmUrl || ''}
+                        onChange={(e) => setFormData(prev => ({
+                          ...prev,
+                          metadata: {
+                            ...prev.metadata,
+                            webmUrl: e.target.value
+                          }
+                        }))}
+                        className="w-full p-3 bg-[#0a0a29] border border-gray-600 rounded-lg focus:border-indigo-500 focus:outline-none"
+                        placeholder="https://.../video.webm"
+                      />
+                      <p className="text-xs text-gray-400 mt-1">Jika diisi, homepage akan memprioritaskan WebM agar lebih ringan</p>
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-medium mb-2">URL Poster (Opsional)</label>
+                      <input
+                        type="url"
+                        value={formData.metadata?.posterUrl || ''}
+                        onChange={(e) => setFormData(prev => ({
+                          ...prev,
+                          metadata: {
+                            ...prev.metadata,
+                            posterUrl: e.target.value
+                          }
+                        }))}
+                        className="w-full p-3 bg-[#0a0a29] border border-gray-600 rounded-lg focus:border-indigo-500 focus:outline-none"
+                        placeholder="https://.../poster.jpg"
+                      />
+                      <p className="text-xs text-gray-400 mt-1">Dipakai sebagai placeholder saat mode hemat/perangkat lemah</p>
+                    </div>
+                  </div>
                   
                   <div className="space-y-3">
                     <label className="flex items-center gap-2 cursor-pointer">
                       <input
                         type="checkbox"
-                        checked={formData.metadata?.enableMobileOptimization || false}
+                        checked={formData.metadata?.enableMobileOptimization !== false}
                         onChange={(e) => setFormData(prev => ({
                           ...prev,
                           metadata: {
@@ -824,7 +861,7 @@ const HomepageAssetsAdmin: React.FC<HomepageAssetsAdminProps> = () => {
                     <label className="flex items-center gap-2 cursor-pointer">
                       <input
                         type="checkbox"
-                        checked={formData.metadata?.autoplay || true}
+                        checked={formData.metadata?.autoplay !== false}
                         onChange={(e) => setFormData(prev => ({
                           ...prev,
                           metadata: {
@@ -840,7 +877,7 @@ const HomepageAssetsAdmin: React.FC<HomepageAssetsAdminProps> = () => {
                     <label className="flex items-center gap-2 cursor-pointer">
                       <input
                         type="checkbox"
-                        checked={formData.metadata?.loop || true}
+                        checked={formData.metadata?.loop !== false}
                         onChange={(e) => setFormData(prev => ({
                           ...prev,
                           metadata: {

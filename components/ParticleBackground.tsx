@@ -1,17 +1,18 @@
 'use client';
 
-import { useEffect, useRef, useState, useCallback } from 'react';
-import { motion } from 'framer-motion';
+import { useEffect, useRef, useCallback, useMemo } from 'react';
 
 interface Particle {
   x: number;
   y: number;
-  size: number;
-  speedX: number;
-  speedY: number;
-  color: string;
+  vx: number;
+  vy: number;
+  baseVx: number;
+  baseVy: number;
+  length: number;
+  thickness: number;
   alpha: number;
-  decreaseRate: number;
+  colorJitter: number;
 }
 
 interface ParticleBackgroundProps {
@@ -19,202 +20,347 @@ interface ParticleBackgroundProps {
   particleColors?: string[];
   interactive?: boolean;
   maxSpeed?: number;
+  enableConnections?: boolean;
+  connectionDistance?: number;
 }
 
+interface RgbColor {
+  r: number;
+  g: number;
+  b: number;
+}
+
+const DEFAULT_PARTICLE_COLORS = ['#6366f1', '#8b5cf6', '#ec4899', '#ef4444', '#f97316', '#f59e0b', '#facc15', '#fde047'];
+const DENSE_SCENE_FRAME_MS = 26; // ~38 FPS
+const NORMAL_SCENE_FRAME_MS = 21; // ~47 FPS
+
+const clamp = (value: number, min: number, max: number) =>
+  Math.min(max, Math.max(min, value));
+
+const hexToRgb = (hex: string): RgbColor => {
+  const normalized = hex.replace('#', '').trim();
+  const fullHex =
+    normalized.length === 3
+      ? normalized
+          .split('')
+          .map((char) => `${char}${char}`)
+          .join('')
+      : normalized;
+
+  const value = parseInt(fullHex, 16);
+  return {
+    r: (value >> 16) & 255,
+    g: (value >> 8) & 255,
+    b: value & 255,
+  };
+};
+
 export default function ParticleBackground({
-  particleCount = 50,
-  particleColors = ['#6366f1', '#8b5cf6'],
+  particleCount = 96,
+  particleColors = DEFAULT_PARTICLE_COLORS,
   interactive = true,
-  maxSpeed = 0.5
+  maxSpeed = 0.28,
+  enableConnections = false,
+  connectionDistance = 76,
 }: ParticleBackgroundProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [dimensions, setDimensions] = useState({ width: 0, height: 0 });
   const particlesRef = useRef<Particle[]>([]);
-  const mouseRef = useRef<{ x: number, y: number, radius: number }>({
+  const mouseRef = useRef<{ x: number; y: number; radius: number }>({
     x: 0,
     y: 0,
-    radius: 120
+    radius: 130,
   });
-  const animationRef = useRef<number>();
-  const initialized = useRef(false);
+  const animationRef = useRef<number | undefined>(undefined);
+  const mouseActiveRef = useRef(false);
+  const fadeMouseTimeoutRef = useRef<number | null>(null);
+  const lastFrameTimeRef = useRef(0);
+  const contextRef = useRef<CanvasRenderingContext2D | null>(null);
 
-  // Handle resize dengan debounce untuk performa yang lebih baik
-  const handleResize = useCallback(() => {
-    if (!canvasRef.current) return;
-    
-    // Implementasi debounce
-    if (animationRef.current) {
-      cancelAnimationFrame(animationRef.current);
+  const targetFrameMs = particleCount > 120 ? DENSE_SCENE_FRAME_MS : NORMAL_SCENE_FRAME_MS;
+
+  const colorStops = useMemo(
+    () => (particleColors.length > 0 ? particleColors : DEFAULT_PARTICLE_COLORS).map(hexToRgb),
+    [particleColors]
+  );
+
+  const colorLookup = useMemo(() => {
+    const steps = 96;
+    if (colorStops.length === 1) {
+      return Array.from({ length: steps }, () => colorStops[0]);
     }
-    
-    // Ukuran canvas
-    const width = window.innerWidth;
-    const height = window.innerHeight;
-    setDimensions({ width, height });
-    
-    // Setel ukuran canvas
-    canvasRef.current.width = width;
-    canvasRef.current.height = height;
-    
-    // Inisialisasi ulang partikel
-    initializeParticles();
-  }, []);
-  
-  // Inisialisasi partikel - dioptimasi dengan useMemo dan useCallback
+
+    return Array.from({ length: steps }, (_, index) => {
+      const progress = index / (steps - 1);
+      const scaled = progress * (colorStops.length - 1);
+      const leftIndex = Math.floor(scaled);
+      const rightIndex = Math.min(leftIndex + 1, colorStops.length - 1);
+      const mix = scaled - leftIndex;
+
+      const left = colorStops[leftIndex];
+      const right = colorStops[rightIndex];
+
+      return {
+        r: Math.round(left.r + (right.r - left.r) * mix),
+        g: Math.round(left.g + (right.g - left.g) * mix),
+        b: Math.round(left.b + (right.b - left.b) * mix),
+      };
+    });
+  }, [colorStops]);
+
+  const getGradientColor = useCallback(
+    (progress: number): RgbColor => {
+      const clamped = clamp(progress, 0, 1);
+      const index = Math.round(clamped * (colorLookup.length - 1));
+      return colorLookup[index];
+    },
+    [colorLookup]
+  );
+
   const initializeParticles = useCallback(() => {
-    if (!canvasRef.current) return;
-    
-    const width = canvasRef.current.width;
-    const height = canvasRef.current.height;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
     const newParticles: Particle[] = [];
-    
-    // Kurangi partikel pada perangkat mobile untuk performa
-    let actualParticleCount = particleCount;
-    if (window.innerWidth < 768) {
-      actualParticleCount = Math.floor(particleCount / 2);
+    const width = canvas.width;
+    const height = canvas.height;
+    const columns = Math.max(8, Math.round(Math.sqrt(particleCount * (width / height))));
+    const rows = Math.max(8, Math.round(particleCount / columns));
+    const gapX = width / columns;
+    const gapY = height / rows;
+
+    for (let row = 0; row < rows; row++) {
+      for (let col = 0; col < columns; col++) {
+        if (newParticles.length >= particleCount) {
+          break;
+        }
+
+        const x = col * gapX + Math.random() * gapX;
+        const y = row * gapY + Math.random() * gapY;
+        const depth = y / height;
+        const angle = 0.35 + (Math.random() - 0.5) * 0.28;
+        const speed = (0.14 + depth * 0.34) * maxSpeed;
+
+        newParticles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          baseVx: Math.cos(angle) * speed,
+          baseVy: Math.sin(angle) * speed,
+          length: 2.4 + depth * 7 + Math.random() * 2.1,
+          thickness: 1 + depth * 1.9,
+          alpha: 0.56 + depth * 0.38,
+          colorJitter: (Math.random() - 0.5) * 0.14,
+        });
+      }
     }
-    
-    for (let i = 0; i < actualParticleCount; i++) {
-      const size = Math.random() * 3 + 1;
+
+    while (newParticles.length < particleCount) {
       const x = Math.random() * width;
       const y = Math.random() * height;
-      const directionX = Math.random() * 0.2 - 0.1;
-      const directionY = Math.random() * 0.2 - 0.1;
-      const color = particleColors[Math.floor(Math.random() * particleColors.length)];
-      const opacity = Math.random() * 0.5 + 0.1;
-      
+      const depth = y / height;
+      const angle = 0.35 + (Math.random() - 0.5) * 0.28;
+      const speed = (0.14 + depth * 0.34) * maxSpeed;
+
       newParticles.push({
         x,
         y,
-        size,
-        speedX: directionX * maxSpeed,
-        speedY: directionY * maxSpeed,
-        color,
-        alpha: opacity,
-        decreaseRate: 0.002 + Math.random() * 0.002
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        baseVx: Math.cos(angle) * speed,
+        baseVy: Math.sin(angle) * speed,
+        length: 2.4 + depth * 7 + Math.random() * 2.1,
+        thickness: 1 + depth * 1.9,
+        alpha: 0.56 + depth * 0.38,
+        colorJitter: (Math.random() - 0.5) * 0.14,
       });
     }
-    
+
     particlesRef.current = newParticles;
-  }, [particleCount, particleColors, maxSpeed]);
-  
-  // Update posisi partikel dan render
-  const animate = useCallback(() => {
-    if (!canvasRef.current) return;
-    
-    const ctx = canvasRef.current.getContext('2d');
-    if (!ctx) return;
-    
-    ctx.clearRect(0, 0, dimensions.width, dimensions.height);
-    
-    particlesRef.current.forEach((particle, index) => {
-      // Update posisi
-      particle.x += particle.speedX;
-      particle.y += particle.speedY;
-      
-      // Handle batas canvas
-      if (particle.x > dimensions.width || particle.x < 0) {
-        particle.speedX = -particle.speedX;
-      }
-      
-      if (particle.y > dimensions.height || particle.y < 0) {
-        particle.speedY = -particle.speedY;
-      }
-      
-      // Interaksi mouse jika diaktifkan
-      if (interactive) {
-        const dx = particle.x - mouseRef.current.x;
-        const dy = particle.y - mouseRef.current.y;
-        const distance = Math.sqrt(dx * dx + dy * dy);
-        
-        if (distance < mouseRef.current.radius) {
-          const forceDirectionX = dx / distance;
-          const forceDirectionY = dy / distance;
-          const force = (mouseRef.current.radius - distance) / mouseRef.current.radius;
-          
-          particle.x += forceDirectionX * force * 1.5;
-          particle.y += forceDirectionY * force * 1.5;
+  }, [particleCount, maxSpeed]);
+
+  const handleResize = useCallback(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    contextRef.current = canvas.getContext('2d', { alpha: true, desynchronized: true });
+    lastFrameTimeRef.current = 0;
+    initializeParticles();
+  }, [initializeParticles]);
+
+  const connectParticles = useCallback(
+    (
+      particle: Particle,
+      index: number,
+      ctx: CanvasRenderingContext2D,
+      width: number,
+      height: number
+    ) => {
+      if (!enableConnections) return;
+
+      const maxDistanceSquared = connectionDistance * connectionDistance;
+
+      for (let i = index + 1; i < particlesRef.current.length; i++) {
+        const otherParticle = particlesRef.current[i];
+        const dx = particle.x - otherParticle.x;
+        const dy = particle.y - otherParticle.y;
+        const distanceSquared = dx * dx + dy * dy;
+
+        if (distanceSquared < maxDistanceSquared) {
+          const opacity = (1 - distanceSquared / maxDistanceSquared) * 0.12;
+          const gradientRatio = clamp(
+            ((particle.y + otherParticle.y) * 0.5) / height,
+            0,
+            1
+          );
+          const color = getGradientColor(gradientRatio);
+
+          ctx.beginPath();
+          ctx.strokeStyle = `rgba(${color.r}, ${color.g}, ${color.b}, ${opacity})`;
+          ctx.lineWidth = 0.6;
+          ctx.moveTo(particle.x, particle.y);
+          ctx.lineTo(otherParticle.x, otherParticle.y);
+          ctx.stroke();
+          ctx.closePath();
         }
       }
-      
-      // Draw particle
-      ctx.globalAlpha = particle.alpha;
-      ctx.fillStyle = particle.color;
-      ctx.beginPath();
-      ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
-      ctx.closePath();
-      ctx.fill();
-      
-      // Connect nearby particles with lines
-      connectParticles(particle, index, ctx);
-    });
-    
-    animationRef.current = requestAnimationFrame(animate);
-  }, [dimensions, interactive, maxSpeed]);
-  
-  // Connect particles with lines when they are close to each other
-  const connectParticles = (particle: Particle, index: Particle['x'], ctx: CanvasRenderingContext2D) => {
-    for (let i = index + 1; i < particlesRef.current.length; i++) {
-      const otherParticle = particlesRef.current[i];
-      const dx = particle.x - otherParticle.x;
-      const dy = particle.y - otherParticle.y;
-      const distance = Math.sqrt(dx * dx + dy * dy);
-      
-      if (distance < 100) {
-        // Calculate line opacity based on distance
-        const opacity = (100 - distance) / 100 * 0.3;
-        
-        ctx.beginPath();
-        ctx.strokeStyle = `rgba(99, 102, 241, ${opacity})`;
-        ctx.lineWidth = 0.5;
-        ctx.moveTo(particle.x, particle.y);
-        ctx.lineTo(otherParticle.x, otherParticle.y);
-        ctx.stroke();
-        ctx.closePath();
-      }
-    }
-  };
+    },
+    [enableConnections, connectionDistance, getGradientColor]
+  );
 
-  // Handle mouse move untuk interaksi
-  const handleMouseMove = useCallback((e: MouseEvent) => {
+  const animate = useCallback((timestamp: number) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    if (timestamp - lastFrameTimeRef.current < targetFrameMs) {
+      animationRef.current = requestAnimationFrame(animate);
+      return;
+    }
+    lastFrameTimeRef.current = timestamp;
+
+    const ctx = contextRef.current || canvas.getContext('2d');
+    if (!ctx) return;
+    contextRef.current = ctx;
+
+    const width = canvas.width;
+    const height = canvas.height;
+
+    ctx.clearRect(0, 0, width, height);
+    ctx.lineCap = 'round';
+    ctx.globalCompositeOperation = 'source-over';
+
+    for (let index = 0; index < particlesRef.current.length; index++) {
+      const particle = particlesRef.current[index];
+      if (interactive && mouseActiveRef.current) {
+        const dx = particle.x - mouseRef.current.x;
+        const dy = particle.y - mouseRef.current.y;
+        const distanceSquared = dx * dx + dy * dy;
+        const radiusSquared = mouseRef.current.radius * mouseRef.current.radius;
+
+        if (distanceSquared > 0 && distanceSquared < radiusSquared) {
+          const distance = Math.sqrt(distanceSquared);
+          const force = (mouseRef.current.radius - distance) / mouseRef.current.radius;
+          const repelX = dx / distance;
+          const repelY = dy / distance;
+
+          particle.vx += repelX * force * 0.48;
+          particle.vy += repelY * force * 0.48;
+          particle.vx += -repelY * force * 0.1;
+          particle.vy += repelX * force * 0.1;
+        }
+      }
+
+      particle.vx += (particle.baseVx - particle.vx) * 0.035;
+      particle.vy += (particle.baseVy - particle.vy) * 0.035;
+      particle.x += particle.vx;
+      particle.y += particle.vy;
+
+      if (particle.x > width + 18) {
+        particle.x = -18;
+      } else if (particle.x < -18) {
+        particle.x = width + 18;
+      }
+
+      if (particle.y > height + 18) {
+        particle.y = -18;
+      } else if (particle.y < -18) {
+        particle.y = height + 18;
+      }
+
+      const gradientRatio = clamp(particle.y / height + particle.colorJitter, 0, 1);
+      const color = getGradientColor(gradientRatio);
+      const speed = Math.hypot(particle.vx, particle.vy) || 0.001;
+      const directionX = particle.vx / speed;
+      const directionY = particle.vy / speed;
+      const halfLength = particle.length * 0.5;
+
+      ctx.beginPath();
+      ctx.strokeStyle = `rgba(${color.r}, ${color.g}, ${color.b}, ${particle.alpha})`;
+      ctx.lineWidth = particle.thickness;
+      ctx.moveTo(
+        particle.x - directionX * halfLength,
+        particle.y - directionY * halfLength
+      );
+      ctx.lineTo(
+        particle.x + directionX * halfLength,
+        particle.y + directionY * halfLength
+      );
+      ctx.stroke();
+      ctx.closePath();
+
+      connectParticles(particle, index, ctx, width, height);
+    }
+
+    animationRef.current = requestAnimationFrame(animate);
+  }, [interactive, connectParticles, getGradientColor, targetFrameMs]);
+
+  const handlePointerMove = useCallback((e: PointerEvent) => {
     mouseRef.current.x = e.clientX;
     mouseRef.current.y = e.clientY;
-  }, []);
-  
-  // Inisialisasi dan cleanup
-  useEffect(() => {
-    if (initialized.current) return;
-    initialized.current = true;
-    
-    handleResize();
-    window.addEventListener('resize', handleResize);
-    
-    if (interactive) {
-      window.addEventListener('mousemove', handleMouseMove);
+    mouseActiveRef.current = true;
+    if (fadeMouseTimeoutRef.current) {
+      window.clearTimeout(fadeMouseTimeoutRef.current);
     }
-    
-    animate();
-    
+    fadeMouseTimeoutRef.current = window.setTimeout(() => {
+      mouseActiveRef.current = false;
+    }, 120);
+  }, []);
+
+  const handlePointerLeave = useCallback(() => {
+    mouseActiveRef.current = false;
+  }, []);
+
+  useEffect(() => {
+    handleResize();
+    window.addEventListener('resize', handleResize, { passive: true });
+
+    if (interactive) {
+      window.addEventListener('pointermove', handlePointerMove, { passive: true });
+      window.addEventListener('pointerleave', handlePointerLeave);
+    }
+
+    animationRef.current = requestAnimationFrame(animate);
+
     return () => {
       window.removeEventListener('resize', handleResize);
-      
+
       if (interactive) {
-        window.removeEventListener('mousemove', handleMouseMove);
+        window.removeEventListener('pointermove', handlePointerMove);
+        window.removeEventListener('pointerleave', handlePointerLeave);
       }
-      
+
+      if (fadeMouseTimeoutRef.current) {
+        window.clearTimeout(fadeMouseTimeoutRef.current);
+      }
+
       if (animationRef.current) {
         cancelAnimationFrame(animationRef.current);
       }
+      contextRef.current = null;
     };
-  }, [handleResize, animate, handleMouseMove, interactive]);
+  }, [handleResize, animate, handlePointerMove, handlePointerLeave, interactive]);
 
-  return (
-    <motion.canvas
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 1 }}
-      ref={canvasRef}
-      className="fixed inset-0 z-0 bg-transparent pointer-events-none"
-    />
-  );
-} 
+  return <canvas ref={canvasRef} className="fixed inset-0 z-0 bg-transparent pointer-events-none" />;
+}

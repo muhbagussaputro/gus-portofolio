@@ -1,19 +1,6 @@
-'use client';
+import type { ReactNode } from 'react';
 
-import { ReactNode } from 'react';
-import ClientLayout from './ClientLayout';
-import { ToastProvider } from '@/components/Toast';
-
-interface LayoutProps {
-  children: ReactNode;
-}
-
-export default function Layout({ children }: LayoutProps) {
-  return (
-    <ToastProvider>
-      <ClientLayout>
-        {children}
-      </ClientLayout>
-    </ToastProvider>
-  );
+// Pembungkus halaman admin. ToastProvider dipasang di app/admin/layout.tsx.
+export default function Layout({ children }: { children: ReactNode }) {
+  return <>{children}</>;
 }

@@ -1,5 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Testimonial, ApiResponse } from '@/types/database';
+
+const CACHEABLE_FETCH_OPTIONS: RequestInit = {
+  cache: 'force-cache',
+};
 
 interface UseTestimonialsOptions {
   featured?: boolean;
@@ -18,7 +22,7 @@ export function useTestimonials(options: UseTestimonialsOptions = {}): UseTestim
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchTestimonials = async () => {
+  const fetchTestimonials = useCallback(async (forceRefresh = false) => {
     try {
       setLoading(true);
       setError(null);
@@ -28,7 +32,10 @@ export function useTestimonials(options: UseTestimonialsOptions = {}): UseTestim
       if (options.featured) params.append('featured', 'true');
       if (options.limit) params.append('limit', options.limit.toString());
 
-      const response = await fetch(`/api/testimonials?${params}`);
+      const response = await fetch(
+        `/api/testimonials?${params}`,
+        forceRefresh ? { cache: 'no-store' } : CACHEABLE_FETCH_OPTIONS
+      );
       const data: ApiResponse<Testimonial[]> = await response.json();
 
       if (data.data) {
@@ -41,16 +48,18 @@ export function useTestimonials(options: UseTestimonialsOptions = {}): UseTestim
     } finally {
       setLoading(false);
     }
-  };
+  }, [options.featured, options.limit]);
 
   useEffect(() => {
-    fetchTestimonials();
-  }, [options.featured, options.limit]);
+    void fetchTestimonials();
+  }, [fetchTestimonials]);
 
   return {
     testimonials,
     loading,
     error,
-    refetch: fetchTestimonials,
+    refetch: () => {
+      void fetchTestimonials(true);
+    },
   };
 }

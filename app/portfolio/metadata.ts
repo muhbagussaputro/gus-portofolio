@@ -1,12 +1,9 @@
 import { Metadata } from 'next';
 
+const description = 'Daftar proyek Muh Bagus Saputro: e-commerce, POS, fintech, CRM, AI, messaging, edukasi, website, dan game.';
+
 export const metadata: Metadata = {
-  title: 'Portfolio | Portofolio',
-  description: 'Jelajahi koleksi proyek web saya yang mencakup berbagai teknologi dan solusi kreatif.',
-  openGraph: {
-    title: 'Portfolio | Portofolio',
-    description: 'Jelajahi koleksi proyek web saya yang mencakup berbagai teknologi dan solusi kreatif.',
-    type: 'website',
-    locale: 'id_ID',
-  },
-}; 
+  title: 'Portfolio',
+  description,
+  openGraph: { title: 'Portfolio', description, type: 'website', locale: 'id_ID', images: ['/images/og-image.jpg'] },
+};

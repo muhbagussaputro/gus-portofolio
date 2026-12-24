@@ -1,27 +1,29 @@
-import { Suspense } from 'react';
-import dynamic from 'next/dynamic';
-import { Metadata } from 'next';
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import HeroSection from '@/app/(home)/HeroSection';
+import AboutSection from '@/app/about/AboutSection';
+import PortfolioSection from '@/app/portfolio/PortfolioSection';
 
-// Import HomeWrapper sebagai Client Component
-const HomeWrapper = dynamic(() => import('../components/HomeWrapper'), {
-  loading: () => null
-});
+const title = 'Muh Bagus Saputro - Full Stack Developer';
+const description =
+  'Portfolio Muh Bagus Saputro, Full Stack & Mobile Developer: POS, ERP, e-commerce, CRM, dan otomasi berbasis AI.';
 
-// Metadata untuk home page
 export const metadata: Metadata = {
-  title: 'Bagus - Full Stack Developer',
-  description: 'Portfolio dari Bagus, seorang Full Stack Developer yang berpengalaman dalam React, Next.js, dan pengembangan aplikasi web modern.',
-  openGraph: {
-    title: 'Bagus - Full Stack Developer',
-    description: 'Portfolio dari Bagus, seorang Full Stack Developer yang berpengalaman dalam React, Next.js, dan pengembangan aplikasi web modern.',
-    images: ['/images/og-image.jpg'],
-  },
+  title: { absolute: title },
+  description,
+  openGraph: { title, description, images: ['/images/og-image.jpg'] },
 };
 
 export default function Home() {
   return (
-    <Suspense>
-      <HomeWrapper />
-    </Suspense>
+    <>
+      <HeroSection />
+      <PortfolioSection />
+      <AboutSection />
+      <section id="contact" className="wrap scroll-mt-20 pb-20 pt-6">
+        <h2 className="section-title">Punya proyek atau peluang kerja sama?</h2>
+        <Link href="/contact" className="button button-primary mt-6">Hubungi saya</Link>
+      </section>
+    </>
   );
 }

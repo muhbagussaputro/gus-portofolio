@@ -32,14 +32,24 @@ interface LottieAnimationData {
   markers?: unknown[];
 }
 
+interface NavigatorConnectionLike {
+  saveData?: boolean;
+}
+
+interface NavigatorWithPerformanceHints extends Navigator {
+  connection?: NavigatorConnectionLike;
+  deviceMemory?: number;
+}
+
 const ProfilePhoto: React.FC<ProfilePhotoProps> = ({
   imageUrl = '/images/profil.jpg',
   size = 250,
   withAnimation = true,
 }) => {
   const [imageError, setImageError] = useState<boolean>(false);
+  const [animationEnabled, setAnimationEnabled] = useState<boolean>(withAnimation);
   const [animationData, setAnimationData] = useState<LottieAnimationData | null>(null);
-  const { getActiveAssetByType, isLoading } = useHomepageAssets();
+  const { getActiveAssetByType } = useHomepageAssets();
 
   // Get dynamic assets from database
   const profilePhotoAsset = getActiveAssetByType('profile_photo');
@@ -48,8 +58,23 @@ const ProfilePhoto: React.FC<ProfilePhotoProps> = ({
   // Determine which image to use - database first, then props, then fallback
   const finalImageUrl = profilePhotoAsset?.file_url || imageUrl;
 
+  useEffect(() => {
+    const navigatorHints = navigator as NavigatorWithPerformanceHints;
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const hasLowCpu = navigator.hardwareConcurrency <= 6;
+    const hasLowMemory = (navigatorHints.deviceMemory ?? 8) <= 4;
+    const saveDataEnabled = navigatorHints.connection?.saveData === true;
+
+    setAnimationEnabled(withAnimation && !prefersReducedMotion && !hasLowCpu && !hasLowMemory && !saveDataEnabled);
+  }, [withAnimation]);
+
   // Load animation data (database first, then fallback)
   useEffect(() => {
+    if (!animationEnabled) {
+      setAnimationData(null);
+      return;
+    }
+
     const loadAnimation = async () => {
       if (animationAsset?.file_url) {
         try {
@@ -69,7 +94,7 @@ const ProfilePhoto: React.FC<ProfilePhotoProps> = ({
     };
 
     loadAnimation();
-  }, [animationAsset]);
+  }, [animationAsset, animationEnabled]);
 
   const photoSize = typeof size === 'number' ? size : parseInt(size as string, 10);
   const framePadding = 30; // Padding untuk frame animasi
@@ -77,7 +102,7 @@ const ProfilePhoto: React.FC<ProfilePhotoProps> = ({
 
   return (
     <div className="relative" style={{ width: frameSize, height: frameSize }}>
-      {withAnimation && animationData && (
+      {animationEnabled && animationData && (
         <div className="absolute inset-0 z-0">
           <Lottie 
             animationData={animationData}
@@ -125,46 +150,47 @@ const ProfilePhoto: React.FC<ProfilePhotoProps> = ({
           )}
         </div>
 
-        {/* Fiery Star */}
-        <motion.div
-          className="absolute -top-8 -left-8 w-16 h-16"
-          animate={{
-            scale: [1, 1.2, 1],
-            rotate: [0, 180, 360],
-          }}
-          transition={{
-            duration: 4,
-            repeat: Infinity,
-            ease: "linear",
-          }}
-        >
-          <div className="relative w-full h-full">
-            {/* Star Shape */}
-            <div className="absolute inset-0">
-              <div className="absolute inset-0 bg-yellow-500 rounded-full"></div>
-              <div className="absolute inset-0 bg-orange-500 rounded-full transform rotate-45"></div>
-              <div className="absolute inset-0 bg-red-500 rounded-full transform rotate-90"></div>
+        {animationEnabled && (
+          <motion.div
+            className="absolute -top-8 -left-8 w-16 h-16"
+            animate={{
+              scale: [1, 1.2, 1],
+              rotate: [0, 180, 360],
+            }}
+            transition={{
+              duration: 4,
+              repeat: Infinity,
+              ease: "linear",
+            }}
+          >
+            <div className="relative w-full h-full">
+              {/* Star Shape */}
+              <div className="absolute inset-0">
+                <div className="absolute inset-0 bg-yellow-500 rounded-full"></div>
+                <div className="absolute inset-0 bg-orange-500 rounded-full transform rotate-45"></div>
+                <div className="absolute inset-0 bg-red-500 rounded-full transform rotate-90"></div>
+              </div>
+              
+              {/* Glow Effect */}
+              <motion.div
+                className="absolute inset-0"
+                animate={{
+                  scale: [1, 1.5, 1],
+                  opacity: [0.5, 1, 0.5],
+                }}
+                transition={{
+                  duration: 2,
+                  repeat: Infinity,
+                  ease: "easeInOut",
+                }}
+              >
+                <div className="absolute inset-0 bg-yellow-400 rounded-full blur-md"></div>
+                <div className="absolute inset-0 bg-orange-400 rounded-full blur-lg"></div>
+                <div className="absolute inset-0 bg-red-400 rounded-full blur-xl"></div>
+              </motion.div>
             </div>
-            
-            {/* Glow Effect */}
-            <motion.div
-              className="absolute inset-0"
-              animate={{
-                scale: [1, 1.5, 1],
-                opacity: [0.5, 1, 0.5],
-              }}
-              transition={{
-                duration: 2,
-                repeat: Infinity,
-                ease: "easeInOut",
-              }}
-            >
-              <div className="absolute inset-0 bg-yellow-400 rounded-full blur-md"></div>
-              <div className="absolute inset-0 bg-orange-400 rounded-full blur-lg"></div>
-              <div className="absolute inset-0 bg-red-400 rounded-full blur-xl"></div>
-            </motion.div>
-          </div>
-        </motion.div>
+          </motion.div>
+        )}
       </motion.div>
     </div>
   );

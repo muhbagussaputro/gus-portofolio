@@ -1,207 +1,111 @@
 'use client';
 
-import { useRef, useState } from 'react';
-import { motion, useInView } from 'framer-motion';
-import { Send } from 'lucide-react';
+import { useState } from 'react';
+import { Mail, MessageCircle } from 'lucide-react';
+import { CONTACT } from '@/lib/site-data';
 
-// Animation variants for section elements
-const sectionVariants = {
-  hidden: { opacity: 0 },
-  visible: {
-    opacity: 1,
-    transition: {
-      staggerChildren: 0.2,
-      delayChildren: 0.1,
-    },
-  },
-};
+const inputClass =
+  'w-full p-3 bg-[#0a0a29]/80 border border-indigo-500/30 rounded-md text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-indigo-500/50';
 
-// Animation variants for individual elements
-const elementVariants = {
-  hidden: { opacity: 0, y: 50 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    transition: {
-      type: 'spring',
-      damping: 15,
-    },
-  },
-};
-
-// Section component with animations using framer-motion's built-in useInView
-const Section = ({ id, className, children }: { id: string; className?: string; children: React.ReactNode }) => {
-  const ref = useRef(null);
-  const isInView = useInView(ref, { 
-    once: true, 
-    amount: 0.1
-  });
-
-  return (
-    <section
-      id={id}
-      ref={ref}
-      className={`min-h-screen py-20 px-6 md:px-12 lg:px-24 will-change-transform ${className || ''}`}
-    >
-      <motion.div
-        variants={sectionVariants}
-        initial="hidden"
-        animate={isInView ? "visible" : "hidden"}
-        className="max-w-7xl mx-auto"
-      >
-        {children}
-      </motion.div>
-    </section>
-  );
-};
-
-// Animated heading component
-const AnimatedHeading = ({ children, className }: { children: React.ReactNode; className?: string }) => (
-  <motion.h2
-    variants={elementVariants}
-    className={`text-3xl md:text-4xl lg:text-5xl font-bold mb-8 ${className || ''}`}
-  >
-    {children}
-  </motion.h2>
-);
-
-// Animated paragraph component
-const AnimatedParagraph = ({ children, className }: { children: React.ReactNode; className?: string }) => (
-  <motion.p
-    variants={elementVariants}
-    className={`text-white/70 text-lg mb-6 ${className || ''}`}
-  >
-    {children}
-  </motion.p>
-);
-
-// Form input component
-const FormInput = ({ label, type = 'text', placeholder, error }: { label: string; type?: string; placeholder: string; error?: string }) => (
-  <motion.div
-    variants={elementVariants}
-    className="mb-6"
-  >
-    <label className="block text-white mb-2 text-sm">{label}</label>
-    {type === 'textarea' ? (
-      <textarea
-        className={`w-full p-3 bg-[#0a0a29]/40 border ${error ? 'border-red-500' : 'border-indigo-500/20'} 
-        rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-transparent
-        text-white resize-none transition-all duration-300`}
-        placeholder={placeholder}
-        rows={5}
-      ></textarea>
-    ) : (
-      <input
-        type={type}
-        className={`w-full p-3 bg-[#0a0a29]/40 border ${error ? 'border-red-500' : 'border-indigo-500/20'} 
-        rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-transparent
-        text-white transition-all duration-300`}
-        placeholder={placeholder}
-      />
-    )}
-    {error && <p className="mt-1 text-red-500 text-xs">{error}</p>}
-  </motion.div>
-);
+const infoCards = [
+  { label: 'Email', value: CONTACT.email, href: `mailto:${CONTACT.email}` },
+  { label: 'WhatsApp', value: CONTACT.phoneDisplay, href: `https://wa.me/${CONTACT.phoneIntl}` },
+  { label: 'Lokasi', value: CONTACT.location },
+];
 
 export default function ContactSection() {
-  const [formStatus, setFormStatus] = useState<'idle' | 'submitting' | 'success' | 'error'>('idle');
+  const [name, setName] = useState('');
+  const [message, setMessage] = useState('');
 
-  const handleSubmit = (e: React.FormEvent) => {
+  // Pesan dibuka di WhatsApp atau aplikasi email pengunjung, jadi terkirim
+  // langsung dari akun mereka tanpa bergantung pada backend.
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    setFormStatus('submitting');
-    
-    // Simulasi pengiriman form
-    setTimeout(() => {
-      setFormStatus('success');
-      
-      // Kembali ke idle setelah beberapa detik
-      setTimeout(() => {
-        setFormStatus('idle');
-      }, 3000);
-    }, 1500);
+    const submitter = (e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
+    const text = `Halo Bagus, saya ${name.trim()}.\n\n${message.trim()}`;
+
+    if (submitter?.value === 'email') {
+      const subject = encodeURIComponent(`Pesan dari ${name.trim()} lewat portfolio`);
+      window.location.href = `mailto:${CONTACT.email}?subject=${subject}&body=${encodeURIComponent(text)}`;
+      return;
+    }
+
+    window.open(
+      `https://wa.me/${CONTACT.phoneIntl}?text=${encodeURIComponent(text)}`,
+      '_blank',
+      'noopener,noreferrer'
+    );
   };
 
   return (
-    <Section id="contact" className="bg-transparent">
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
+    <section id="contact" className="wrap pb-20 pt-28 md:pt-32">
+      <div className="grid grid-cols-1 gap-12 lg:grid-cols-2">
         <div>
-          <AnimatedHeading>
-            Mari <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-500 to-purple-600">Terhubung</span>
-          </AnimatedHeading>
-          
-          <AnimatedParagraph>
-            Saya selalu terbuka untuk mendiskusikan proyek baru, peluang, atau sekadar bertukar ide.
-          </AnimatedParagraph>
-          
-          <motion.div
-            variants={elementVariants}
-            className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8"
-          >
-            <div className="p-4 rounded-lg bg-[#0a0a29]/40 border border-indigo-500/10">
-              <p className="text-indigo-300 font-medium mb-2">Email</p>
-              <p className="text-white/70">contact@gusbagus.com</p>
-            </div>
-            <div className="p-4 rounded-lg bg-[#0a0a29]/40 border border-indigo-500/10">
-              <p className="text-indigo-300 font-medium mb-2">Lokasi</p>
-              <p className="text-white/70">Jakarta, Indonesia</p>
-            </div>
-          </motion.div>
-          
-          <AnimatedParagraph>
-            Baik Anda memiliki pertanyaan tentang proyek, ingin mengobrol tentang pengembangan web, atau hanya ingin menyapa, formulir kontak ini adalah tempat terbaik untuk memulai percakapan.
-          </AnimatedParagraph>
+          <h1 className="page-title">Mari terhubung</h1>
+          <p className="mb-8 mt-4 text-lg leading-relaxed text-slate-300">
+            Punya proyek, peluang kerja sama, atau pertanyaan? Hubungi saya lewat kanal yang paling nyaman untuk Anda.
+          </p>
+
+          <div className="grid grid-cols-1 gap-4 mb-8">
+            {infoCards.map(({ label, value, href }) => (
+              <div key={label} className="p-4 rounded-lg bg-[#0a0a29]/80 border border-indigo-500/20">
+                <p className="text-indigo-300 font-medium mb-1">{label}</p>
+                {href ? (
+                  <a href={href} className="text-white/80 hover:text-white break-words">{value}</a>
+                ) : (
+                  <p className="text-white/80">{value}</p>
+                )}
+              </div>
+            ))}
+          </div>
         </div>
-        
-        <motion.div
-          variants={elementVariants}
-        >
-          <form onSubmit={handleSubmit} className="bg-[#0a0a29]/20 p-6 md:p-8 rounded-xl border border-indigo-500/10">
-            <FormInput 
-              label="Nama"
+
+        <div>
+          <form onSubmit={handleSubmit} className="bg-[#0a0a29]/60 p-6 md:p-8 rounded-xl border border-indigo-500/20">
+            <label htmlFor="contact-name" className="block text-white mb-2 text-sm">Nama</label>
+            <input
+              id="contact-name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              required
+              autoComplete="name"
               placeholder="Masukkan nama Anda"
+              className={`${inputClass} mb-6`}
             />
-            
-            <FormInput 
-              label="Email"
-              type="email"
-              placeholder="Masukkan alamat email Anda"
+
+            <label htmlFor="contact-message" className="block text-white mb-2 text-sm">Pesan</label>
+            <textarea
+              id="contact-message"
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              required
+              rows={5}
+              placeholder="Ceritakan kebutuhan Anda..."
+              className={`${inputClass} resize-none mb-6`}
             />
-            
-            <FormInput 
-              label="Pesan"
-              type="textarea"
-              placeholder="Ceritakan bagaimana saya dapat membantu Anda..."
-            />
-            
-            <motion.button
-              variants={elementVariants}
-              type="submit"
-              disabled={formStatus === 'submitting'}
-              className={`w-full py-3 px-6 rounded-md ${
-                formStatus === 'success' ? 'bg-green-600' :
-                formStatus === 'error' ? 'bg-red-600' :
-                'bg-gradient-to-r from-indigo-600 to-purple-700 hover:from-indigo-700 hover:to-purple-800'
-              } text-white font-medium flex items-center justify-center transition-all duration-300`}
-            >
-              {formStatus === 'submitting' ? (
-                <div className="flex items-center">
-                  <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin mr-2"></div>
-                  <span>Mengirim...</span>
-                </div>
-              ) : formStatus === 'success' ? (
-                <span>Pesan Terkirim!</span>
-              ) : formStatus === 'error' ? (
-                <span>Gagal Mengirim</span>
-              ) : (
-                <div className="flex items-center space-x-2">
-                  <span>Kirim Pesan</span>
-                  <Send size={18} />
-                </div>
-              )}
-            </motion.button>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <button
+                type="submit"
+                value="whatsapp"
+                className="button button-primary"
+              >
+                <MessageCircle size={18} /> Lanjut ke WhatsApp
+              </button>
+              <button
+                type="submit"
+                value="email"
+                className="button button-outline"
+              >
+                <Mail size={18} /> Lanjut ke Email
+              </button>
+            </div>
+            <p className="mt-4 text-sm text-white/60">
+              Pesan akan terbuka di aplikasi Anda. Tekan kirim di sana untuk mengirimnya.
+            </p>
           </form>
-        </motion.div>
+        </div>
       </div>
-    </Section>
+    </section>
   );
-} 
+}

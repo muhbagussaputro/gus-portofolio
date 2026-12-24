@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { HomepageAsset } from '@/types/database';
 
 interface UseHomepageAssetsReturn {
@@ -17,23 +17,65 @@ interface UseHomepageAssetsReturn {
   getActiveAssetsByType: (assetType: string) => HomepageAsset[];
 }
 
-export const useHomepageAssets = (): UseHomepageAssetsReturn => {
-  const [assets, setAssets] = useState<HomepageAsset[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+interface UseHomepageAssetsOptions {
+  enabled?: boolean;
+}
 
-  const fetchAssets = async () => {
-    try {
-      setIsLoading(true);
-      setError(null);
-      
-      const response = await fetch('/api/homepage-assets?is_active=true');
-      
+const ASSETS_CACHE_TTL_MS = 60_000;
+const CACHEABLE_FETCH_OPTIONS: RequestInit = {
+  cache: 'force-cache',
+};
+
+let cachedAssets: HomepageAsset[] | null = null;
+let cachedAt = 0;
+let inflightAssetsRequest: Promise<HomepageAsset[]> | null = null;
+
+async function requestHomepageAssets(forceRefresh: boolean): Promise<HomepageAsset[]> {
+  const now = Date.now();
+
+  if (!forceRefresh && cachedAssets && now - cachedAt < ASSETS_CACHE_TTL_MS) {
+    return cachedAssets;
+  }
+
+  if (!forceRefresh && inflightAssetsRequest) {
+    return inflightAssetsRequest;
+  }
+
+  const fetchOptions = forceRefresh
+    ? { cache: 'no-store' as const }
+    : CACHEABLE_FETCH_OPTIONS;
+
+  inflightAssetsRequest = fetch('/api/homepage-assets?is_active=true', fetchOptions)
+    .then(async (response) => {
       if (!response.ok) {
         throw new Error(`Failed to fetch assets: ${response.statusText}`);
       }
-      
-      const data = await response.json();
+
+      const data = (await response.json()) as HomepageAsset[];
+      cachedAssets = data;
+      cachedAt = Date.now();
+      return data;
+    })
+    .finally(() => {
+      inflightAssetsRequest = null;
+    });
+
+  return inflightAssetsRequest;
+}
+
+export const useHomepageAssets = ({
+  enabled = true,
+}: UseHomepageAssetsOptions = {}): UseHomepageAssetsReturn => {
+  const [assets, setAssets] = useState<HomepageAsset[]>(cachedAssets || []);
+  const [isLoading, setIsLoading] = useState(enabled && cachedAssets === null);
+  const [error, setError] = useState<string | null>(null);
+
+  const fetchAssets = async (forceRefresh = false) => {
+    try {
+      setIsLoading(true);
+      setError(null);
+
+      const data = await requestHomepageAssets(forceRefresh);
       setAssets(data);
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Failed to fetch homepage assets';
@@ -45,15 +87,35 @@ export const useHomepageAssets = (): UseHomepageAssetsReturn => {
   };
 
   useEffect(() => {
+    if (!enabled) {
+      setIsLoading(false);
+      return;
+    }
+
     fetchAssets();
-  }, []);
+  }, [enabled]);
 
   // Filter assets by type
-  const profilePhotos = assets.filter(asset => asset.asset_type === 'profile_photo');
-  const backgroundVideos = assets.filter(asset => asset.asset_type === 'background_video');
-  const animations = assets.filter(asset => asset.asset_type === 'animation');
-  const logos = assets.filter(asset => asset.asset_type === 'logo');
-  const socialMediaImages = assets.filter(asset => asset.asset_type === 'social_media_image');
+  const profilePhotos = useMemo(
+    () => assets.filter((asset) => asset.asset_type === 'profile_photo'),
+    [assets]
+  );
+  const backgroundVideos = useMemo(
+    () => assets.filter((asset) => asset.asset_type === 'background_video'),
+    [assets]
+  );
+  const animations = useMemo(
+    () => assets.filter((asset) => asset.asset_type === 'animation'),
+    [assets]
+  );
+  const logos = useMemo(
+    () => assets.filter((asset) => asset.asset_type === 'logo'),
+    [assets]
+  );
+  const socialMediaImages = useMemo(
+    () => assets.filter((asset) => asset.asset_type === 'social_media_image'),
+    [assets]
+  );
 
   // Get the first active asset of a specific type
   const getActiveAssetByType = (assetType: string): HomepageAsset | null => {
@@ -75,7 +137,8 @@ export const useHomepageAssets = (): UseHomepageAssetsReturn => {
   };
 
   const refreshAssets = async () => {
-    await fetchAssets();
+    if (!enabled) return;
+    await fetchAssets(true);
   };
 
   return {

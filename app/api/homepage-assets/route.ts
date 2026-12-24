@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
+import { FALLBACK_HEADERS } from '@/lib/site-data';
 import { NewHomepageAsset } from '@/types/database';
+
+const PUBLIC_CACHE_HEADERS = {
+  'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=600',
+};
 
 // GET - Fetch all homepage assets with optional filtering
 export async function GET(request: NextRequest) {
@@ -28,10 +33,22 @@ export async function GET(request: NextRequest) {
     
     if (error) {
       console.error('Error fetching homepage assets:', error);
+
+      // Halaman publik cukup menyembunyikan bagian ini; admin tetap melihat error.
+      if (isActive === 'true') {
+        return NextResponse.json([], { headers: FALLBACK_HEADERS });
+      }
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
     
-    return NextResponse.json(assets, { status: 200 });
+    const canCachePublicly = isActive === 'true';
+
+    return NextResponse.json(assets, {
+      status: 200,
+      headers: canCachePublicly
+        ? PUBLIC_CACHE_HEADERS
+        : { 'Cache-Control': 'no-store' },
+    });
     
   } catch (error) {
     console.error('Error in GET /api/homepage-assets:', error);

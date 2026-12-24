@@ -2,7 +2,6 @@
 
 import { useRef } from 'react';
 import { motion, useInView } from 'framer-motion';
-import Image from 'next/image';
 import { useCommunityStats } from '@/hooks/useCommunityStats';
 import { useTestimonials } from '@/hooks/useTestimonials';
 
@@ -25,7 +24,7 @@ const elementVariants = {
     opacity: 1,
     y: 0,
     transition: {
-      type: 'spring',
+      type: 'spring' as const,
       damping: 15,
     },
   },
@@ -110,8 +109,16 @@ const CommunityStat = ({ count, label }: { count: string; label: string }) => (
 );
 
 export default function CommunitySection() {
-  const { stats, loading: statsLoading, error: statsError } = useCommunityStats();
-  const { testimonials, loading: testimonialsLoading, error: testimonialsError } = useTestimonials({ featured: true, limit: 6 });
+  const { stats, loading: statsLoading } = useCommunityStats();
+  const { testimonials, loading: testimonialsLoading } = useTestimonials({ featured: true, limit: 6 });
+
+  const hasStats = stats.length > 0;
+  const hasTestimonials = testimonials.length > 0;
+
+  // Sembunyikan seluruh bagian bila tidak ada data asli untuk ditampilkan.
+  if (statsLoading || testimonialsLoading || (!hasStats && !hasTestimonials)) {
+    return null;
+  }
 
   // Function to get initials from name
   const getInitials = (name: string) => {
@@ -135,90 +142,31 @@ export default function CommunitySection() {
       </AnimatedParagraph>
       
       {/* Community Stats */}
-      <motion.div 
-        variants={elementVariants}
-        className="grid grid-cols-2 md:grid-cols-4 gap-4 my-12 border-y border-indigo-500/10 py-12"
-      >
-        {statsLoading ? (
-          // Loading skeleton
-          Array.from({ length: 4 }).map((_, index) => (
-            <motion.div
-              key={index}
-              variants={elementVariants}
-              className="text-center p-4 animate-pulse"
-            >
-              <div className="h-12 bg-indigo-500/20 rounded mb-2"></div>
-              <div className="h-4 bg-indigo-500/10 rounded"></div>
-            </motion.div>
-          ))
-        ) : statsError ? (
-          <motion.div
-            variants={elementVariants}
-            className="col-span-full text-center text-red-400 p-4"
-          >
-            Error loading community stats
-          </motion.div>
-        ) : (
-          stats?.map((stat) => (
-            <CommunityStat 
-              key={stat.id}
-              count={stat.value} 
-              label={stat.label} 
-            />
-          ))
-        )}
-      </motion.div>
-      
+      {hasStats && (
+        <motion.div
+          variants={elementVariants}
+          className="grid grid-cols-2 md:grid-cols-4 gap-4 my-12 border-y border-indigo-500/10 py-12"
+        >
+          {stats.map((stat) => (
+            <CommunityStat key={stat.id} count={stat.value} label={stat.label} />
+          ))}
+        </motion.div>
+      )}
+
       {/* Testimonials */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-        {testimonialsLoading ? (
-          // Loading skeleton
-          Array.from({ length: 3 }).map((_, index) => (
-            <motion.div
-              key={index}
-              variants={elementVariants}
-              className="rounded-xl bg-[#0a0a29]/40 border border-indigo-500/10 p-6 animate-pulse"
-            >
-              <div className="flex items-center mb-4">
-                <div className="rounded-full w-12 h-12 bg-indigo-500/20 mr-4"></div>
-                <div className="flex-1">
-                  <div className="h-4 bg-indigo-500/20 rounded mb-2"></div>
-                  <div className="h-3 bg-indigo-500/10 rounded w-2/3"></div>
-                </div>
-              </div>
-              <div className="space-y-2">
-                <div className="h-3 bg-indigo-500/10 rounded"></div>
-                <div className="h-3 bg-indigo-500/10 rounded"></div>
-                <div className="h-3 bg-indigo-500/10 rounded w-3/4"></div>
-              </div>
-            </motion.div>
-          ))
-        ) : testimonialsError ? (
-          <motion.div
-            variants={elementVariants}
-            className="col-span-full text-center text-red-400 p-6"
-          >
-            Error loading testimonials
-          </motion.div>
-        ) : testimonials && testimonials.length > 0 ? (
-          testimonials.map((testimonial) => (
-             <TestimonialCard 
-               key={testimonial.id}
-               name={testimonial.name}
-               role={testimonial.role || 'Client'}
-               text={testimonial.content}
-               avatarPlaceholder={getInitials(testimonial.name)}
-             />
-           ))
-        ) : (
-          <motion.div
-            variants={elementVariants}
-            className="col-span-full text-center text-white/50 p-6"
-          >
-            No testimonials available
-          </motion.div>
-        )}
-      </div>
+      {hasTestimonials && (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+          {testimonials.map((testimonial) => (
+            <TestimonialCard
+              key={testimonial.id}
+              name={testimonial.name}
+              role={testimonial.role || 'Client'}
+              text={testimonial.content}
+              avatarPlaceholder={getInitials(testimonial.name)}
+            />
+          ))}
+        </div>
+      )}
     </Section>
   );
 }

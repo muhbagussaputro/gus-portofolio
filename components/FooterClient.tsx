@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { motion } from 'framer-motion';
+import { CONTACT } from '@/lib/site-data';
 import { Github, Linkedin, Twitter, Mail, Phone, MapPin } from 'lucide-react';
 
 export default function FooterClient() {
@@ -62,7 +63,7 @@ export default function FooterClient() {
             <ul className="space-y-3">
               <li>
                 <Link 
-                  href="#home" 
+                  href="/#home" 
                   className="text-gray-400 hover:text-indigo-400 transition-colors flex items-center space-x-2"
                 >
                   <span className="w-1.5 h-1.5 bg-indigo-500 rounded-full"></span>
@@ -71,7 +72,7 @@ export default function FooterClient() {
               </li>
               <li>
                 <Link 
-                  href="#about" 
+                  href="/#about" 
                   className="text-gray-400 hover:text-indigo-400 transition-colors flex items-center space-x-2"
                 >
                   <span className="w-1.5 h-1.5 bg-indigo-500 rounded-full"></span>
@@ -80,7 +81,7 @@ export default function FooterClient() {
               </li>
               <li>
                 <Link 
-                  href="#portfolio" 
+                  href="/#portfolio" 
                   className="text-gray-400 hover:text-indigo-400 transition-colors flex items-center space-x-2"
                 >
                   <span className="w-1.5 h-1.5 bg-indigo-500 rounded-full"></span>
@@ -89,16 +90,7 @@ export default function FooterClient() {
               </li>
               <li>
                 <Link 
-                  href="#community" 
-                  className="text-gray-400 hover:text-indigo-400 transition-colors flex items-center space-x-2"
-                >
-                  <span className="w-1.5 h-1.5 bg-indigo-500 rounded-full"></span>
-                  <span>Community</span>
-                </Link>
-              </li>
-              <li>
-                <Link 
-                  href="#contact" 
+                  href="/#contact" 
                   className="text-gray-400 hover:text-indigo-400 transition-colors flex items-center space-x-2"
                 >
                   <span className="w-1.5 h-1.5 bg-indigo-500 rounded-full"></span>
@@ -126,11 +118,11 @@ export default function FooterClient() {
               </p>
               <p className="flex items-center hover:text-indigo-400 transition-colors">
                 <Phone className="h-5 w-5 mr-2 text-indigo-500" />
-                <a href="tel:+6281391782589">081391782589</a>
+                <a href="tel:+6281391782589">{CONTACT.phoneDisplay}</a>
               </p>
               <p className="flex items-center hover:text-indigo-400 transition-colors">
                 <MapPin className="h-5 w-5 mr-2 text-indigo-500" />
-                Pati, Jawa Tengah, 50147
+                {CONTACT.location}
               </p>
             </div>
             <div className="flex space-x-3 pt-4">

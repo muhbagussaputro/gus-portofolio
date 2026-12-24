@@ -1,6 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabase, supabaseAdmin } from '@/lib/supabase';
 import { NewProfile } from '@/types/database';
+import { FALLBACK_HEADERS, fallbackProfile } from '@/lib/site-data';
+
+const PUBLIC_CACHE_HEADERS = {
+  'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=600',
+};
+
+
+const fallbackResponse = (reason: unknown) => {
+  console.error('Profile fallback:', reason);
+  return NextResponse.json({ success: true, data: fallbackProfile }, { headers: FALLBACK_HEADERS });
+};
 
 // GET latest profile (single row)
 export async function GET() {
@@ -13,12 +24,15 @@ export async function GET() {
       .single();
 
     if (error) {
-      return NextResponse.json({ success: false, error: 'Failed to fetch profile' }, { status: 500 });
+      return fallbackResponse(error);
     }
 
-    return NextResponse.json({ success: true, data });
+    return NextResponse.json(
+      { success: true, data },
+      { headers: PUBLIC_CACHE_HEADERS }
+    );
   } catch (error) {
-    return NextResponse.json({ success: false, error: error instanceof Error ? error.message : 'Failed to fetch profile' }, { status: 500 });
+    return fallbackResponse(error);
   }
 }
 
@@ -82,5 +96,4 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ success: false, error: error instanceof Error ? error.message : 'Failed to update profile' }, { status: 500 });
   }
 }
-
 

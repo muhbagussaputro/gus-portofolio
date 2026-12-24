@@ -14,6 +14,7 @@
 }
 
 body {
+  font-family: "Poppins", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   background-color: var(--background-dark);
   color: var(--text-light);
   color: rgb(var(--foreground-rgb));
@@ -445,4 +446,125 @@ body {
   transform: translateZ(0);
   -webkit-backface-visibility: hidden;
   backface-visibility: hidden;
-} 
+}
+
+/* Custom cursor ala antigravity style (desktop only, enabled by JS) */
+body.custom-cursor-enabled,
+body.custom-cursor-enabled * {
+  cursor: none !important;
+}
+
+.custom-cursor-ring,
+.custom-cursor-dot {
+  position: fixed;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.16s ease, width 0.16s ease, height 0.16s ease, border-color 0.16s ease, background-color 0.16s ease;
+  z-index: 9999;
+}
+
+.custom-cursor-ring {
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  background: radial-gradient(circle, rgba(139, 92, 246, 0.18) 0%, rgba(99, 102, 241, 0.05) 72%, transparent 100%);
+  box-shadow: 0 0 12px rgba(99, 102, 241, 0.28);
+}
+
+.custom-cursor-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: #ffffff;
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.72);
+}
+
+.custom-cursor-ring.is-visible,
+.custom-cursor-dot.is-visible {
+  opacity: 1;
+}
+
+.custom-cursor-ring.is-hovering {
+  width: 38px;
+  height: 38px;
+  border-color: rgba(167, 139, 250, 0.85);
+  background: radial-gradient(circle, rgba(168, 85, 247, 0.24) 0%, rgba(99, 102, 241, 0.07) 72%, transparent 100%);
+}
+
+.custom-cursor-dot.is-hovering {
+  background: #c4b5fd;
+  box-shadow: 0 0 10px rgba(196, 181, 253, 0.78);
+}
+
+.custom-cursor-ring.cursor--pressed {
+  width: 30px;
+  height: 30px;
+}
+
+/* Halaman publik */
+.wrap {
+  width: 100%;
+  max-width: 72rem;
+  margin-inline: auto;
+  padding-inline: 1.25rem;
+}
+
+.page-title {
+  color: #fff;
+  font-size: clamp(2.25rem, 6vw, 3.5rem);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.section-title {
+  color: #fff;
+  font-size: clamp(1.75rem, 4vw, 2.25rem);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.875rem;
+  padding: 0.625rem 1.375rem;
+  border: 1px solid transparent;
+  border-radius: 0.625rem;
+  color: #fff;
+  font-weight: 600;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.button-primary {
+  background: #4f46e5;
+}
+
+.button-primary:hover {
+  background: #4338ca;
+}
+
+.button-outline {
+  border-color: rgba(129, 140, 248, 0.45);
+}
+
+.button-outline:hover {
+  border-color: #a5b4fc;
+}
+
+:where(a, button):focus-visible {
+  outline: 2px solid #a5b4fc;
+  outline-offset: 3px;
+}
+
+/* Visual sederhana untuk proyek tanpa halaman publik */
+.project-visual {
+  background-color: #14123f;
+  background-image: radial-gradient(rgba(165, 180, 252, 0.16) 1px, transparent 1px);
+  background-size: 22px 22px;
+}

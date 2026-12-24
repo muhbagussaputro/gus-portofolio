@@ -1,24 +1,25 @@
-import Link from 'next/link';
-import FooterClient from './FooterClient';
+import { CONTACT } from '@/lib/site-data';
 
-// Komponen server yang tidak perlu 'use client'
+const links = [
+  { label: CONTACT.email, href: `mailto:${CONTACT.email}` },
+  { label: `WhatsApp ${CONTACT.phoneDisplay}`, href: `https://wa.me/${CONTACT.phoneIntl}` },
+  { label: 'GitHub', href: CONTACT.github },
+  { label: 'LinkedIn', href: CONTACT.linkedin },
+];
+
 export default function Footer() {
-  const currentYear = new Date().getFullYear();
-  
   return (
-    <footer className="bg-dark-card/50 backdrop-blur-sm py-12 border-t border-dark-border relative">
-      {/* Blur effects */}
-      <div className="blur-bg top-10 left-1/4"></div>
-      <div className="blur-bg bottom-10 right-1/4"></div>
-      
-      <div className="container">
-        <FooterClient />
-
-        {/* Copyright */}
-        <div className="border-t border-dark-border mt-10 pt-6 text-center text-gray-500">
-          © {currentYear} Portfolio. All rights reserved.
-        </div>
+    <footer className="border-t border-indigo-400/15">
+      <div className="wrap flex flex-col gap-6 py-10 md:flex-row md:items-center md:justify-between">
+        <ul className="flex flex-col gap-x-6 gap-y-1 sm:flex-row sm:flex-wrap">
+          {links.map(({ label, href }) => (
+            <li key={href}>
+              <a href={href} className="inline-block py-1.5 text-slate-200 hover:text-white">{label}</a>
+            </li>
+          ))}
+        </ul>
+        <p className="text-sm text-slate-400">© {new Date().getFullYear()} {CONTACT.name}</p>
       </div>
     </footer>
   );
-} 
+}
