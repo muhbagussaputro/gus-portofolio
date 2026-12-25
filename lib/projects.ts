@@ -68,7 +68,7 @@ export const projects: Project[] = [
       description: 'Back-office dan kasir untuk banyak cabang: pembelian, stok, HPP FIFO, kasir, dan laporan.',
       tech: ['Laravel', 'PostgreSQL', 'Redis', 'Docker'],
       icon: 'building',
-      url: 'https://matahari.gusaja.com',
+      url: 'https://department.muhbagussaputro.my.id',
     },
     {
       slug: 'bouquet-shop',
